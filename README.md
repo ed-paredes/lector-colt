@@ -25,7 +25,9 @@ Abre http://127.0.0.1:8766/ y pulsa "Probar con el simulador".
 
 Necesitas Chrome 138 o posterior en Android y un ELM327 con Bluetooth clásico (2.x o 3.0). Los de solo BLE o wifi no sirven.
 
-La página tiene que estar alojada en una dirección https. Desde otra, Chrome no deja usar el Bluetooth. Todavía no está publicada.
+Abre en el móvil https://ed-paredes.github.io/lector-colt/movil/
+
+Chrome solo deja usar el Bluetooth en páginas https, y GitHub Pages ya lo pone.
 
 Las grabaciones se guardan en el navegador del móvil y se descargan en CSV. La página tiene bloqueado el envío de datos a otros sitios (la línea `Content-Security-Policy` de `movil/index.html`).
 
