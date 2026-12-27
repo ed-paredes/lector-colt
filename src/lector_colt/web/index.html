@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lector Colt</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --fondo: #f3f4f5; --panel: #ffffff; --texto: #191919; --suave: #5c5c5c; --linea: #d9dbde;
+  --pedal: #257de0; --mariposa: #f47230; --pedida: #00b894;
+  --mal: #b3261e; --mal-fondo: #fdecea; --bien: #1c6b34; --ojo: #7a4b00; --ojo-fondo: #fff3d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fondo: #101112; --panel: #191919; --texto: #efefef; --suave: #a6a6a6; --linea: #37393c;
+    --pedal: #338ced; --mariposa: #e76624; --pedida: #00a888;
+    --mal: #ff9d94; --mal-fondo: #3b1a17; --bien: #7fd49a; --ojo: #ffcf7a; --ojo-fondo: #382a0d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 17px; margin: 0; }
+p { margin: 0; }
+section { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 16px; min-width: 0; }
+.suave { color: var(--suave); font-size: 14px; }
+.cabecera { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--suave); background: var(--panel); color: var(--texto); cursor: pointer; }
+button:hover { background: var(--fondo); }
+button:focus-visible, svg:focus-visible, summary:focus-visible { outline: 3px solid var(--pedal); outline-offset: 2px; }
+.nota { padding: 10px 14px; border-radius: 6px; background: var(--ojo-fondo); color: var(--ojo); }
+#aviso { font-weight: 600; min-height: 1.5em; }
+#aviso.mal { color: var(--mal); }
+#aviso.bien { color: var(--bien); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; margin: 8px 0; }
+.leyenda svg { width: 28px; height: 10px; vertical-align: middle; margin-right: 6px; }
+.grafica { position: relative; }
+#grafica { display: block; width: 100%; height: 300px; touch-action: pan-y; }
+#grafica text { fill: var(--suave); font-size: 12px; }
+#detalle { position: absolute; top: 8px; pointer-events: none; background: var(--panel); border: 1px solid var(--linea); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 16px; }
+dt { color: var(--suave); font-size: 14px; }
+dd { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+ul { margin: 4px 0 12px; padding: 0; list-style: none; }
+li { padding: 4px 0; }
+code { font: 600 16px ui-monospace, Consolas, monospace; color: var(--mal); margin-right: 10px; }
+summary { cursor: pointer; padding: 10px 0; }
+.tabla { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--linea); }
+#ruta { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Lector Colt</h1>
+      <p class="suave" id="conexion" aria-live="polite">Conectando con el coche</p>
+    </div>
+    <button id="grabar" type="button">Grabar</button>
+  </header>
+  <p class="nota" id="simulado" hidden>Datos simulados, no son de tu coche.</p>
+  <p class="suave" id="ruta" aria-live="polite" hidden></p>
+
+  <section aria-labelledby="t-grafica">
+    <div class="cabecera">
+      <h2 id="t-grafica">Pedal y mariposa, último minuto</h2>
+      <button id="pausa" type="button">Pausar gráfica</button>
+    </div>
+    <p id="aviso" aria-live="polite"></p>
+    <div class="leyenda" id="leyenda"></div>
+    <div class="grafica">
+      <svg id="grafica" role="img" tabindex="0" aria-label="Porcentaje del pedal y de la mariposa durante el último minuto. Usa las flechas para ver cada lectura."></svg>
+      <div id="detalle" hidden></div>
+    </div>
+    <p class="suave">En reposo ni el pedal ni la mariposa marcan 0. Fíjate en si suben y bajan juntos.</p>
+    <details>
+      <summary>Ver las últimas lecturas en una tabla</summary>
+      <div class="tabla"><table><thead id="t-cabeza"></thead><tbody id="t-cuerpo"></tbody></table></div>
+    </details>
+  </section>
+
+  <section aria-labelledby="t-averias">
+    <div class="cabecera">
+      <h2 id="t-averias">Averías</h2>
+      <button id="releer" type="button">Leer averías</button>
+    </div>
+    <div id="averias" aria-live="polite"><p class="suave">Todavía no se han leído.</p></div>
+  </section>
+
+  <section aria-labelledby="t-sensores">
+    <div class="cabecera"><h2 id="t-sensores">Sensores</h2></div>
+    <dl id="sensores"></dl>
+    <p class="suave" id="faltan" style="margin-top:12px"></p>
+  </section>
+</main>
+<script>
+const SENSORES = __SENSORES__;
+const SERIES = [
+  { clave: "pedal", nombre: "Pedal", trazo: "" },
+  { clave: "mariposa", nombre: "Mariposa", trazo: "" },
+  { clave: "mariposa_pedida", nombre: "Mariposa pedida", trazo: "5 4", color: "pedida" },
+];
+const VENTANA = 60, MARGEN = { izq: 40, der: 12, arr: 10, aba: 24 };
+const $ = (id) => document.getElementById(id);
+const nodo = (tipo, texto) => { const e = document.createElement(tipo); if (texto !== undefined) e.textContent = texto; return e; };
+const svg = (tipo, atributos, texto) => {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tipo);
+  for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+};
+const color = (s) => `var(--${s.color ?? s.clave})`;
+const numero = (v, d = 1) => v == null ? "sin dato" : v.toLocaleString("es-ES", { maximumFractionDigits: d });
+const DECIMALES = { rpm: 0, velocidad: 0, refrigerante: 0, lambda_antes: 2, lambda_despues: 2 };
+
+let muestras = [], vistas = [], ultimo = 0, pausada = false, elegida = null, disponibles = [], firmaAverias = "";
+
+for (const s of SERIES) {
+  const item = nodo("span"), marca = svg("svg", { viewBox: "0 0 28 10", "aria-hidden": "true" });
+  marca.append(svg("line", { x1: 0, x2: 28, y1: 5, y2: 5, "stroke-width": 2.5, "stroke-dasharray": s.trazo, style: `stroke:${color(s)}` }));
+  item.append(marca, s.nombre);
+  item.id = `leyenda-${s.clave}`;
+  $("leyenda").append(item);
+}
+const cabeza = nodo("tr");
+for (const t of ["Hace (s)", ...SERIES.map((s) => `${s.nombre} (%)`)]) { const c = nodo("th", t); c.scope = "col"; cabeza.append(c); }
+$("t-cabeza").append(cabeza);
+
+function medidas() {
+  const { width, height } = $("grafica").getBoundingClientRect();
+  const fin = vistas.length ? vistas.at(-1).t : 0;
+  return {
+    width, height, fin,
+    x: (t) => MARGEN.izq + (1 - (fin - t) / VENTANA) * (width - MARGEN.izq - MARGEN.der),
+    y: (v) => MARGEN.arr + (1 - v / 100) * (height - MARGEN.arr - MARGEN.aba),
+  };
+}
+
+function dibujar() {
+  const g = $("grafica"), m = medidas();
+  if (!m.width) return;
+  g.setAttribute("viewBox", `0 0 ${m.width} ${m.height}`);
+  g.replaceChildren();
+  for (const v of [0, 25, 50, 75, 100]) {
+    g.append(svg("line", { x1: MARGEN.izq, x2: m.width - MARGEN.der, y1: m.y(v), y2: m.y(v), style: "stroke:var(--linea)" }));
+    g.append(svg("text", { x: MARGEN.izq - 6, y: m.y(v) + 4, "text-anchor": "end" }, `${v} %`));
+  }
+  for (const s of [60, 40, 20, 0]) {
+    g.append(svg("text", { x: m.x(m.fin - s), y: m.height - 6, "text-anchor": s ? "middle" : "end" }, s ? `-${s} s` : "ahora"));
+  }
+  for (const s of SERIES) {
+    let trazado = "", previo = null;
+    for (const p of vistas) {
+      const v = p.v[s.clave];
+      if (v == null) { previo = null; continue; }
+      // Un hueco sin lecturas se deja en blanco, no se une con una recta.
+      trazado += `${previo === null || p.t - previo > 3 ? "M" : "L"}${m.x(p.t).toFixed(1)} ${m.y(v).toFixed(1)}`;
+      previo = p.t;
+    }
+    if (trazado) g.append(svg("path", { d: trazado, fill: "none", "stroke-width": 2, "stroke-dasharray": s.trazo, "stroke-linejoin": "round", style: `stroke:${color(s)}` }));
+  }
+  const detalle = $("detalle"), punto = vistas.find((p) => p.n === elegida);
+  detalle.hidden = !punto;
+  if (!punto) return;
+  const x = m.x(punto.t);
+  g.append(svg("line", { x1: x, x2: x, y1: MARGEN.arr, y2: m.height - MARGEN.aba, style: "stroke:var(--suave)" }));
+  detalle.replaceChildren(nodo("div", `Hace ${numero(m.fin - punto.t)} s`));
+  for (const s of SERIES) {
+    if (!disponibles.includes(s.clave)) continue;
+    const v = punto.v[s.clave];
+    detalle.append(nodo("div", `${s.nombre}: ${numero(v)}${v == null ? "" : " %"}`));
+    if (v != null) g.append(svg("circle", { cx: x, cy: m.y(v), r: 4, "stroke-width": 2, style: `fill:${color(s)};stroke:var(--panel)` }));
+  }
+  const ancho = detalle.offsetWidth;
+  detalle.style.left = `${x + 12 + ancho > m.width ? Math.max(0, x - 12 - ancho) : x + 12}px`;
+}
+
+function tabla() {
+  $("t-cuerpo").replaceChildren(...vistas.slice(-20).reverse().map((p) => {
+    const fila = nodo("tr");
+    fila.append(nodo("td", numero(vistas.at(-1).t - p.t)), ...SERIES.map((s) => nodo("td", numero(p.v[s.clave]))));
+    return fila;
+  }));
+}
+
+function actualizarVista() {
+  if (!pausada) {
+    const fin = muestras.length ? muestras.at(-1).t : 0;
+    vistas = muestras.filter((p) => p.t >= fin - VENTANA);
+  }
+  dibujar();
+  tabla();
+}
+
+function pintarAverias(a, hora, leyendo) {
+  const firma = JSON.stringify([a, hora, leyendo]);
+  if (firma === firmaAverias) return;
+  firmaAverias = firma;
+  $("releer").textContent = leyendo ? "Leyendo averías" : "Leer averías";
+  if (!a) return;
+  const caja = $("averias");
+  caja.replaceChildren();
+  for (const [titulo, codigos] of [["Guardadas", a.guardadas], ["Pendientes", a.pendientes]]) {
+    if (codigos === null) { caja.append(nodo("p", `${titulo}: el coche no ha contestado`)); continue; }
+    if (!codigos.length) { caja.append(nodo("p", `${titulo}: ninguna`)); continue; }
+    const lista = nodo("ul");
+    for (const c of codigos) { const li = nodo("li"); li.append(nodo("code", c.codigo), c.texto); lista.append(li); }
+    caja.append(nodo("p", `${titulo}:`), lista);
+  }
+  const congelados = SENSORES.filter((s) => a.congelados[s.clave] != null)
+    .map((s) => `${s.etiqueta.toLowerCase()} ${numero(a.congelados[s.clave], DECIMALES[s.clave] ?? 1)} ${s.unidad}`);
+  if (congelados.length) caja.append(nodo("p", `Al saltar ${a.codigo_congelado}: ${congelados.join(", ")}`));
+  const leido = nodo("p", `Leídas a las ${new Date(hora * 1000).toLocaleTimeString("es-ES")}`);
+  leido.className = "suave";
+  caja.append(leido);
+}
+
+function escribir(id, texto) { if ($(id).textContent !== texto) $(id).textContent = texto; }
+
+function pintar(e) {
+  disponibles = e.disponibles.length ? e.disponibles : disponibles;
+  escribir("conexion", e.conectado ? `Leyendo de ${e.fuente}` : e.mensaje);
+  $("simulado").hidden = !e.simulada;
+
+  const g = e.grabacion;
+  escribir("grabar", g.activa || g.en_espera ? "Parar grabación" : "Grabar");
+  $("grabar").dataset.accion = g.activa || g.en_espera ? "parar" : "grabar";
+  const ruta = g.error ?? (g.en_espera ? "Empezará a grabar al conectar." : g.activa ? `Grabando en ${g.ruta}` : g.ruta ? `Grabación guardada en ${g.ruta}` : "");
+  escribir("ruta", ruta);
+  $("ruta").hidden = !ruta;
+
+  for (const s of SERIES) $(`leyenda-${s.clave}`).hidden = !disponibles.includes(s.clave);
+  const comparables = disponibles.includes("mariposa") && (disponibles.includes("pedal") || disponibles.includes("mariposa_pedida"));
+  const aviso = muestras.at(-1)?.aviso;
+  $("aviso").className = !e.conectado || !muestras.length ? "" : aviso || !comparables ? "mal" : "bien";
+  escribir("aviso", !e.conectado || !muestras.length ? "" : !comparables ? "Este coche no da los datos para comparar el pedal con la mariposa."
+    : aviso ? `Aviso: ${aviso.charAt(0).toLowerCase()}${aviso.slice(1)}` : "Sin avisos ahora mismo");
+
+  $("sensores").replaceChildren(...SENSORES.filter((s) => disponibles.includes(s.clave)).map((s) => {
+    const caja = nodo("div"), v = e.ultimos[s.clave];
+    caja.append(nodo("dt", s.etiqueta), nodo("dd", !e.conectado || v == null ? "sin dato" : `${numero(v, DECIMALES[s.clave] ?? 1)} ${s.unidad}`));
+    return caja;
+  }));
+  const faltan = SENSORES.filter((s) => !disponibles.includes(s.clave)).map((s) => s.etiqueta.toLowerCase());
+  escribir("faltan", disponibles.length && faltan.length ? `Tu coche no ofrece: ${faltan.join(", ")}.` : "");
+  pintarAverias(e.averias, e.averias_hora, e.leyendo_averias);
+}
+
+async function ciclo() {
+  try {
+    const r = await fetch(`/api/estado?desde=${ultimo}`);
+    if (!r.ok) throw new Error(r.status);
+    const e = await r.json();
+    if (e.muestras.length) {
+      muestras.push(...e.muestras);
+      ultimo = muestras.at(-1).n;
+      muestras = muestras.filter((p) => p.t >= muestras.at(-1).t - 120);
+    }
+    pintar(e);
+    actualizarVista();
+  } catch {
+    escribir("conexion", "El programa se ha cerrado. Vuelve a arrancarlo y recarga la página.");
+  }
+  setTimeout(ciclo, 250);
+}
+
+const enviar = (accion) => fetch(`/api/${accion}`, { method: "POST", headers: { "X-Lector": "1" } }).catch(() => {});
+$("grabar").onclick = () => enviar($("grabar").dataset.accion ?? "grabar");
+$("releer").onclick = () => enviar("averias");
+$("pausa").onclick = () => { pausada = !pausada; escribir("pausa", pausada ? "Seguir en directo" : "Pausar gráfica"); actualizarVista(); };
+$("grafica").onpointermove = (ev) => {
+  if (!vistas.length) return;
+  const x = ev.clientX - $("grafica").getBoundingClientRect().left, m = medidas();
+  elegida = vistas.reduce((a, b) => Math.abs(m.x(b.t) - x) < Math.abs(m.x(a.t) - x) ? b : a).n;
+  dibujar();
+};
+$("grafica").onpointerleave = $("grafica").onblur = () => { elegida = null; dibujar(); };
+$("grafica").onkeydown = (ev) => {
+  const paso = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+  if (!paso || !vistas.length) return;
+  ev.preventDefault();
+  const i = vistas.findIndex((p) => p.n === elegida);
+  elegida = vistas[i < 0 ? vistas.length - 1 : Math.min(vistas.length - 1, Math.max(0, i + paso))].n;
+  dibujar();
+};
+addEventListener("resize", dibujar);
+ciclo();
+</script>
+</body>
+</html>

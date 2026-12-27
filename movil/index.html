@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Lector Colt</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --fondo: #f3f4f5; --panel: #ffffff; --texto: #191919; --suave: #5c5c5c; --linea: #d9dbde;
+  --pedal: #257de0; --mariposa: #f47230; --pedida: #00b894;
+  --mal: #b3261e; --mal-fondo: #fdecea; --bien: #1c6b34; --ojo: #7a4b00; --ojo-fondo: #fff3d6; --accion: #1a5fb0; --sobre-accion: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fondo: #101112; --panel: #191919; --texto: #efefef; --suave: #a6a6a6; --linea: #37393c;
+    --pedal: #338ced; --mariposa: #e76624; --pedida: #00a888;
+    --mal: #ff9d94; --mal-fondo: #3b1a17; --bien: #7fd49a; --ojo: #ffcf7a; --ojo-fondo: #382a0d; --accion: #8fc0f5; --sobre-accion: #101112;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 17px; margin: 0; }
+p { margin: 0; }
+section { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 16px; min-width: 0; }
+.suave { color: var(--suave); font-size: 14px; }
+.cabecera { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--suave); background: var(--panel); color: var(--texto); cursor: pointer; }
+button:hover { background: var(--fondo); }
+button.principal { background: var(--accion); border-color: var(--accion); color: var(--sobre-accion); }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, svg:focus-visible, summary:focus-visible { outline: 3px solid var(--pedal); outline-offset: 2px; }
+.nota { padding: 10px 14px; border-radius: 6px; background: var(--ojo-fondo); color: var(--ojo); }
+#aviso { font-weight: 600; min-height: 1.5em; }
+#aviso.mal { color: var(--mal); }
+#aviso.bien { color: var(--bien); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; margin: 8px 0; }
+.leyenda svg { width: 28px; height: 10px; vertical-align: middle; margin-right: 6px; }
+.grafica { position: relative; }
+#grafica { display: block; width: 100%; height: 300px; touch-action: pan-y; }
+#grafica text { fill: var(--suave); font-size: 12px; }
+#detalle { position: absolute; top: 8px; pointer-events: none; background: var(--panel); border: 1px solid var(--linea); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 16px; }
+dt { color: var(--suave); font-size: 14px; }
+dd { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+ul { margin: 4px 0 12px; padding: 0; list-style: none; }
+li { padding: 4px 0; }
+code { font: 600 16px ui-monospace, Consolas, monospace; color: var(--mal); margin-right: 10px; }
+summary { cursor: pointer; padding: 10px 0; }
+.tabla { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--linea); }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+ol { margin: 0 0 16px; padding-left: 22px; }
+ol li { padding: 3px 0; }
+#grabaciones li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+#grabaciones .nombre { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Lector Colt</h1>
+      <p class="suave" id="conexion" aria-live="polite">Sin conectar</p>
+    </div>
+    <div class="acciones" id="mandos" hidden>
+      <button id="grabar" type="button">Grabar</button>
+      <button id="desconectar" type="button">Desconectar</button>
+    </div>
+  </header>
+  <p class="nota" id="simulado" hidden>Datos simulados, no son de tu coche.</p>
+  <p class="nota" id="problema" role="alert" hidden></p>
+  <p class="suave" id="grabando" aria-live="polite" hidden></p>
+
+  <section id="inicio" aria-labelledby="t-inicio">
+    <div class="cabecera"><h2 id="t-inicio">Conectar con el coche</h2></div>
+    <ol>
+      <li>Enchufa el adaptador al coche y da el contacto.</li>
+      <li>Emparéjalo en los ajustes de Bluetooth del móvil. Si pide un código, suele ser 1234 o 0000.</li>
+      <li>Pulsa el botón y elige el adaptador en la lista.</li>
+    </ol>
+    <div class="acciones">
+      <button id="conectar" class="principal" type="button">Conectar con el coche</button>
+      <button id="simular" type="button">Probar con el simulador</button>
+    </div>
+    <p class="suave" style="margin-top:12px">Deja esta página delante y la pantalla encendida. Si cambias de app, Android puede cortar la lectura. No mires el móvil mientras conduces.</p>
+  </section>
+
+  <div id="lecturas" style="display:grid;gap:16px" hidden>
+  <section aria-labelledby="t-grafica">
+    <div class="cabecera">
+      <h2 id="t-grafica">Pedal y mariposa, último minuto</h2>
+      <button id="pausa" type="button">Pausar gráfica</button>
+    </div>
+    <p id="aviso" aria-live="polite"></p>
+    <div class="leyenda" id="leyenda"></div>
+    <div class="grafica">
+      <svg id="grafica" role="img" tabindex="0" aria-label="Porcentaje del pedal y de la mariposa durante el último minuto. Usa las flechas para ver cada lectura."></svg>
+      <div id="detalle" hidden></div>
+    </div>
+    <p class="suave">En reposo ni el pedal ni la mariposa marcan 0. Fíjate en si suben y bajan juntos.</p>
+    <details>
+      <summary>Ver las últimas lecturas en una tabla</summary>
+      <div class="tabla"><table><thead id="t-cabeza"></thead><tbody id="t-cuerpo"></tbody></table></div>
+    </details>
+  </section>
+
+  <section aria-labelledby="t-averias">
+    <div class="cabecera">
+      <h2 id="t-averias">Averías</h2>
+      <button id="releer" type="button">Leer averías</button>
+    </div>
+    <div id="averias" aria-live="polite"><p class="suave">Todavía no se han leído.</p></div>
+  </section>
+
+  <section aria-labelledby="t-sensores">
+    <div class="cabecera"><h2 id="t-sensores">Sensores</h2></div>
+    <dl id="sensores"></dl>
+    <p class="suave" id="faltan" style="margin-top:12px"></p>
+  </section>
+  </div>
+
+  <section aria-labelledby="t-grabaciones">
+    <div class="cabecera"><h2 id="t-grabaciones">Grabaciones</h2></div>
+    <ul id="grabaciones"></ul>
+    <p class="suave">Se guardan en este navegador y la página no las envía a ningún sitio. Si borras los datos de Chrome, se pierden: descarga las que quieras conservar.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
